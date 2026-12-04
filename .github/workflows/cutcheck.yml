@@ -1,6 +1,7 @@
 # 切る段の機械の検査（flow.py cut-review --check）を GitHub の台で組に分けて同時に流す（使い捨ての置き場 wfr-2611 だけ・GH-1 2026-12-04）。
-# 置く物：.tf-skill/（~/.claude/skills の写し：ticket-flow と test-verification の型の検査）・.tf-state/（.ticket-flow/ の要る物の写し）。
-# 読む枝：CUT と MAINLINE を ci に同じ名前で上げておく（fetch-depth: 0 で取ってローカルの枝にする）。
+# 置く物：.tf-skill/（~/.claude/skills の写し：ticket-flow と test-verification の型の検査）・.tf-state/（.ticket-flow/ の要る物の写し）・
+# .tf-root/（主の作業場所の版に入れていない手元の記録：01_hearing/decider-answers.jsonl）。
+# 読む枝：CUT と MAINLINE と係の枝 CUT-* を ci に同じ名前で上げておく（fetch-depth: 0 で取ってローカルの枝にする）。
 name: cutcheck
 on:
   push:
@@ -66,6 +67,8 @@ jobs:
         run: |
           git branch -f "$CUT" "origin/$CUT"
           git branch -f "$MAINLINE" "origin/$MAINLINE"
+          # 係の枝（c/v1.0.4-a など）：チケットの ```search が版として引く
+          git for-each-ref --format='%(refname:strip=3)' "refs/remotes/origin/$CUT-*" | while read -r b; do git branch -f "$b" "origin/$b"; done
           git config --global user.name "cutcheck"
           git config --global user.email "cutcheck@users.noreply.github.com"
           git log --oneline -1 "$CUT"; git log --oneline -1 "$MAINLINE"
@@ -84,6 +87,7 @@ jobs:
           mkdir -p ~/.claude/skills .ticket-flow
           cp -R .tf-skill/. ~/.claude/skills/
           cp -R .tf-state/. .ticket-flow/
+          cp -R .tf-root/. .   # 主の作業場所の手元の記録（答えの記録 answers：版に入れる前の行も読む・fixflow.answer_ids）
           for i in $(seq 1 30); do docker exec kaname-pg pg_isready -U postgres && break; sleep 2; done
       - name: cut-review --check
         env:
